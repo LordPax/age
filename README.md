@@ -263,6 +263,15 @@ $ age -d secrets.txt.age > secrets.txt
 Enter passphrase:
 ```
 
+### Passphrase cli
+
+Enter the passphrase directly in the comandline using `--passphrase-cli "passphrase"`. This is not recommended for security reasons, since the passphrase may be visible in the process list and shell history, but it can be useful for scripting.
+
+```
+$ age --passphrase-cli "passphrase" secrets.txt > secrets.txt.age
+$ age --decrypt --passphrase-cli "passphrase" secrets.txt.age > secrets.txt
+```
+
 ### Passphrase-protected key files
 
 If an identity file passed to `-i` is a passphrase encrypted age file, it will be automatically decrypted.

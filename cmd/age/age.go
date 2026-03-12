@@ -111,7 +111,7 @@ func main() {
 	}
 
 	var (
-		outFlag                          string
+		outFlag, cliPassFlag             string
 		decryptFlag, encryptFlag         bool
 		passFlag, versionFlag, armorFlag bool
 		recipientFlags                   multiFlag
@@ -126,6 +126,7 @@ func main() {
 	flag.BoolVar(&encryptFlag, "encrypt", false, "encrypt the input")
 	flag.BoolVar(&passFlag, "p", false, "use a passphrase")
 	flag.BoolVar(&passFlag, "passphrase", false, "use a passphrase")
+	flag.StringVar(&cliPassFlag, "passphrase-cli", "", "use a passphrase from the command line")
 	flag.StringVar(&outFlag, "o", "", "output to `FILE` (default stdout)")
 	flag.StringVar(&outFlag, "output", "", "output to `FILE` (default stdout)")
 	flag.BoolVar(&armorFlag, "a", false, "generate an armored file")
@@ -311,10 +312,14 @@ func main() {
 	switch {
 	case decryptFlag && len(identityFlags) == 0:
 		decryptPass(in, out)
+	case decryptFlag && cliPassFlag != "":
+		decryptCliPass(in, out, cliPassFlag)
 	case decryptFlag:
 		decryptNotPass(identityFlags, in, out)
 	case passFlag:
 		encryptPass(in, out, armorFlag)
+	case cliPassFlag != "":
+		encryptCliPass(in, out, armorFlag, cliPassFlag)
 	default:
 		encryptNotPass(recipientFlags, recipientsFileFlags, identityFlags, in, out, armorFlag)
 	}
@@ -406,6 +411,15 @@ func encryptPass(in io.Reader, out io.Writer, armor bool) {
 	encrypt([]age.Recipient{r}, in, out, armor)
 }
 
+func encryptCliPass(in io.Reader, out io.Writer, armor bool, passphrase string) {
+	r, err := age.NewScryptRecipient(passphrase)
+	if err != nil {
+		errorf("%v", err)
+	}
+	testOnlyConfigureScryptIdentity(r)
+	encrypt([]age.Recipient{r}, in, out, armor)
+}
+
 var testOnlyConfigureScryptIdentity = func(*age.ScryptRecipient) {}
 
 func encrypt(recipients []age.Recipient, in io.Reader, out io.Writer, withArmor bool) {
@@ -478,6 +492,16 @@ func decryptPass(in io.Reader, out io.Writer) {
 		// If there is an scrypt recipient (it will have to be the only one and)
 		// this identity will be invoked.
 		lazyScryptIdentity,
+	}
+
+	decrypt(identities, in, out)
+}
+
+func decryptCliPass(in io.Reader, out io.Writer, passphrase string) {
+	identities := []age.Identity{
+		// If there is an scrypt recipient (it will have to be the only one and)
+		// this identity will be invoked.
+		&LazyScryptIdentity{func() (string, error) { return passphrase, nil }},
 	}
 
 	decrypt(identities, in, out)
